@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.freshman.checkin.mapper.ClassCounselorMapper">
+
+<!-- 辅导员班级查询。通过 counselor -> class_counselor 关联查询辅导员管理的班级ID列表，用于限定查询范围。 -->
+        <select id="selectClassIdsByUserId" resultType="java.lang.Long">
+        SELECT DISTINCT cc.class_id
+        FROM class_counselor cc
+        INNER JOIN counselor c ON c.id = cc.counselor_id
+        WHERE c.user_id = #{userId}
+          AND c.deleted = 0
+          AND cc.deleted = 0
+          AND cc.status = 1
+    </select>
+
+<!-- 辅导员班级详情查询。返回辅导员管理的班级完整信息(含学院、专业名称)。 -->
+        <select id="selectCounselorClassesByUserId" resultType="com.freshman.checkin.vo.CounselorClassVO">
+        SELECT
+            ci.id AS classId,
+            ci.class_name AS className,
+            m.major_name AS majorName,
+            co.college_name AS collegeName,
+            ci.enrollment_year AS enrollmentYear,
+            cc.relation_type AS relationType
+        FROM class_counselor cc
+        INNER JOIN counselor c ON c.id = cc.counselor_id
+        INNER JOIN class_info ci ON ci.id = cc.class_id AND ci.deleted = 0
+        LEFT JOIN major m ON m.id = ci.major_id AND m.deleted = 0
+        LEFT JOIN college co ON co.id = ci.college_id AND co.deleted = 0
+        WHERE c.user_id = #{userId}
+          AND c.deleted = 0
+          AND cc.deleted = 0
+          AND cc.status = 1
+        ORDER BY ci.enrollment_year DESC, ci.class_name ASC
+    </select>
+</mapper>

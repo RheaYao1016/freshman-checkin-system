@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.freshman.checkin.mapper.CheckinStatusMapper">
+
+<!-- KEYWORD: confirmPay 条件更新 缴费 WHERE前置检查 info_completed=1 material_completed=1 paid=0 -->
+        <update id="confirmPay">
+        UPDATE checkin_status
+        SET paid = 1,
+            paid_time = NOW(),
+            paid_operator_id = #{operatorId},
+            current_step = CASE
+                WHEN current_step = 'MATERIAL_COMPLETED' THEN 'PAID'
+                ELSE current_step
+            END,
+            update_time = NOW()
+        WHERE student_id = #{studentId}
+          AND info_completed = 1
+          AND material_completed = 1
+          AND payment_submitted = 1
+          AND payment_proof_file_id IS NOT NULL
+          AND abnormal_flag = 0
+          AND paid = 0
+    </update>
+
+<!-- KEYWORD: confirmRegister 条件更新 注册 WHERE前置检查 paid=1 registered=0 -->
+        <update id="confirmRegister">
+        UPDATE checkin_status
+        SET registered = 1,
+            registered_time = NOW(),
+            registered_operator_id = #{operatorId},
+            current_step = CASE
+                WHEN current_step = 'PAID' THEN 'REGISTERED'
+                ELSE current_step
+            END,
+            update_time = NOW()
+        WHERE student_id = #{studentId}
+          AND paid = 1
+          AND material_completed = 1
+          AND abnormal_flag = 0
+          AND registered = 0
+    </update>
+
+<!-- KEYWORD: finalCheckin 最终报到 条件更新 6步前置检查 version乐观锁 WHERE version=#{version} -->
+        <update id="finalCheckin">
+        UPDATE checkin_status
+        SET final_checked = 1,
+            final_checked_time = NOW(),
+            final_operator_id = #{operatorId},
+            current_step = 'FINISHED',
+            remark = CASE
+                WHEN #{remark} IS NOT NULL AND #{remark} != '' THEN #{remark}
+                ELSE remark
+            END,
+            version = version + 1,
+            update_time = NOW()
+        WHERE student_id = #{studentId}
+          AND info_completed = 1
+          AND material_completed = 1
+          AND paid = 1
+          AND registered = 1
+          AND items_issued = 1
+          AND abnormal_flag = 0
+          AND final_checked = 0
+          AND version = #{version}
+    </update>
+</mapper>

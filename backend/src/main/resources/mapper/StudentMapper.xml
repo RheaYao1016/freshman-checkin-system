@@ -1,0 +1,427 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.freshman.checkin.mapper.StudentMapper">
+
+<!-- KEYWORD: 排序白名单 SQL注入防护 choose-when 14个允许字段 sortBy -->
+        <sql id="AdminStudentSortClause">
+        <choose>
+            <when test="query.sortBy == 'className'">
+                ORDER BY ci.class_name
+                <choose>
+                    <when test="query.sortOrder == 'descending' or query.sortOrder == 'desc'">DESC</when>
+                    <otherwise>ASC</otherwise>
+                </choose>
+                , s.student_no ASC, s.admission_no ASC, s.id ASC
+            </when>
+            <when test="query.sortBy == 'admissionNo'">
+                ORDER BY s.admission_no
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+, s.id ASC
+            </when>
+            <when test="query.sortBy == 'studentNo'">
+                ORDER BY s.student_no
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.admission_no ASC, s.id ASC
+            </when>
+            <when test="query.sortBy == 'name'">
+                ORDER BY s.name
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'arrivalTime'">
+                ORDER BY sd.arrival_time
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'paid'">
+                ORDER BY COALESCE(cs.paid, 0)
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'registered'">
+                ORDER BY COALESCE(cs.registered, 0)
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'status'">
+                ORDER BY s.status
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'studentStatus'">
+                ORDER BY s.student_status
+                <choose>
+                    <when test="query.sortOrder == 'descending' or query.sortOrder == 'desc'">DESC</when>
+                    <otherwise>ASC</otherwise>
+                </choose>
+                , ci.class_name ASC, s.student_no ASC, s.admission_no ASC, s.id ASC
+            </when>
+            <when test="query.sortBy == 'currentStep'">
+                ORDER BY cs.current_step
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'abnormalFlag'">
+                ORDER BY COALESCE(cs.abnormal_flag, 0)
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <when test="query.sortBy == 'finalChecked'">
+                ORDER BY COALESCE(cs.final_checked, 0)
+                <choose>
+                    <when test="query.sortOrder == 'ascending' or query.sortOrder == 'asc'">ASC</when>
+                    <otherwise>DESC</otherwise>
+                </choose>
+                , s.id ASC
+            </when>
+            <otherwise>
+                ORDER BY ci.class_name ASC, s.student_no ASC, s.admission_no ASC, s.id ASC
+            </otherwise>
+        </choose>
+    </sql>
+
+<!-- KEYWORD: 多表联查 selectAdminStudentPage 8表LEFT JOIN 动态SQL WHERE拼接 -->
+        <select id="selectAdminStudentPage" resultType="com.freshman.checkin.vo.AdminStudentListVO">
+        SELECT
+            s.id AS studentId,
+            s.admission_no AS admissionNo,
+            s.student_no AS studentNo,
+            s.name,
+            s.gender,
+            s.student_status AS studentStatus,
+            c.college_name AS collegeName,
+            m.major_name AS majorName,
+            ci.class_name AS className,
+            CONCAT_WS(' ', db.building_name, dr.room_no) AS dormInfo,
+            sd.phone,
+            sd.arrival_time AS arrivalTime,
+            s.status AS status,
+            COALESCE(cs.info_completed, 0) AS infoCompleted,
+            COALESCE(cs.material_completed, 0) AS materialCompleted,
+            COALESCE(cs.payment_submitted, 0) AS paymentSubmitted,
+            cs.payment_submitted_time AS paymentSubmittedTime,
+            cs.payment_proof_file_id AS paymentProofFileId,
+            COALESCE(cs.paid, 0) AS paid,
+            COALESCE(cs.registered, 0) AS registered,
+            COALESCE(cs.items_issued, 0) AS itemsIssued,
+            COALESCE(cs.final_checked, 0) AS finalChecked,
+            cs.current_step AS currentStep,
+            COALESCE(cs.abnormal_flag, 0) AS abnormalFlag,
+            cs.abnormal_reason AS abnormalReason
+        FROM student s
+        LEFT JOIN college c ON c.id = s.college_id AND c.deleted = 0
+        LEFT JOIN major m ON m.id = s.major_id AND m.deleted = 0
+        LEFT JOIN class_info ci ON ci.id = s.class_id AND ci.deleted = 0
+        LEFT JOIN dorm_room dr ON dr.id = s.dorm_room_id AND dr.deleted = 0
+        LEFT JOIN dorm_building db ON db.id = dr.building_id AND db.deleted = 0
+        LEFT JOIN student_detail sd ON sd.student_id = s.id
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                s.name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.admission_no LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.collegeId != null">
+            AND s.college_id = #{query.collegeId}
+        </if>
+        <if test="query.majorId != null">
+            AND s.major_id = #{query.majorId}
+        </if>
+        <if test="query.classId != null">
+            AND s.class_id = #{query.classId}
+        </if>
+        <if test="query.enrollmentYear != null">
+            AND s.enrollment_year = #{query.enrollmentYear}
+        </if>
+        <if test="query.studentStatus != null and query.studentStatus != ''">
+            AND s.student_status = #{query.studentStatus}
+        </if>
+        <if test="query.infoCompleted != null">
+            AND COALESCE(cs.info_completed, 0) = #{query.infoCompleted}
+        </if>
+        <if test="query.materialCompleted != null">
+            AND COALESCE(cs.material_completed, 0) = #{query.materialCompleted}
+        </if>
+        <if test="query.paid != null">
+            AND COALESCE(cs.paid, 0) = #{query.paid}
+        </if>
+        <if test="query.registered != null">
+            AND COALESCE(cs.registered, 0) = #{query.registered}
+        </if>
+        <if test="query.itemsIssued != null">
+            AND COALESCE(cs.items_issued, 0) = #{query.itemsIssued}
+        </if>
+        <if test="query.finalChecked != null">
+            AND COALESCE(cs.final_checked, 0) = #{query.finalChecked}
+        </if>
+        <if test="query.abnormalFlag != null">
+            AND COALESCE(cs.abnormal_flag, 0) = #{query.abnormalFlag}
+        </if>
+        <include refid="AdminStudentSortClause" />
+    </select>
+
+<!-- 辅导员本班学生列表查询。与管理员查询逻辑相同，但额外限定 class_id IN 辅导员管理的班级列表。 -->
+        <select id="selectCounselorStudentPage" resultType="com.freshman.checkin.vo.AdminStudentListVO">
+        SELECT
+            s.id AS studentId,
+            s.admission_no AS admissionNo,
+            s.student_no AS studentNo,
+            s.name,
+            s.gender,
+            s.student_status AS studentStatus,
+            c.college_name AS collegeName,
+            m.major_name AS majorName,
+            ci.class_name AS className,
+            CONCAT_WS(' ', db.building_name, dr.room_no) AS dormInfo,
+            sd.phone,
+            sd.arrival_time AS arrivalTime,
+            s.status AS status,
+            COALESCE(cs.info_completed, 0) AS infoCompleted,
+            COALESCE(cs.material_completed, 0) AS materialCompleted,
+            COALESCE(cs.payment_submitted, 0) AS paymentSubmitted,
+            cs.payment_submitted_time AS paymentSubmittedTime,
+            cs.payment_proof_file_id AS paymentProofFileId,
+            COALESCE(cs.paid, 0) AS paid,
+            COALESCE(cs.registered, 0) AS registered,
+            COALESCE(cs.items_issued, 0) AS itemsIssued,
+            COALESCE(cs.final_checked, 0) AS finalChecked,
+            cs.current_step AS currentStep,
+            COALESCE(cs.abnormal_flag, 0) AS abnormalFlag,
+            cs.abnormal_reason AS abnormalReason
+        FROM student s
+        LEFT JOIN college c ON c.id = s.college_id AND c.deleted = 0
+        LEFT JOIN major m ON m.id = s.major_id AND m.deleted = 0
+        LEFT JOIN class_info ci ON ci.id = s.class_id AND ci.deleted = 0
+        LEFT JOIN dorm_room dr ON dr.id = s.dorm_room_id AND dr.deleted = 0
+        LEFT JOIN dorm_building db ON db.id = dr.building_id AND db.deleted = 0
+        LEFT JOIN student_detail sd ON sd.student_id = s.id
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+          AND s.class_id IN
+        <foreach collection="classIds" item="classId" open="(" separator="," close=")">
+            #{classId}
+        </foreach>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                s.name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.admission_no LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.classId != null">
+            AND s.class_id = #{query.classId}
+        </if>
+        <if test="query.studentStatus != null and query.studentStatus != ''">
+            AND s.student_status = #{query.studentStatus}
+        </if>
+        <if test="query.materialCompleted != null">
+            AND COALESCE(cs.material_completed, 0) = #{query.materialCompleted}
+        </if>
+        <if test="query.paid != null">
+            AND COALESCE(cs.paid, 0) = #{query.paid}
+        </if>
+        <if test="query.registered != null">
+            AND COALESCE(cs.registered, 0) = #{query.registered}
+        </if>
+        <if test="query.itemsIssued != null">
+            AND COALESCE(cs.items_issued, 0) = #{query.itemsIssued}
+        </if>
+        <if test="query.finalChecked != null">
+            AND COALESCE(cs.final_checked, 0) = #{query.finalChecked}
+        </if>
+        <if test="query.abnormalFlag != null">
+            AND COALESCE(cs.abnormal_flag, 0) = #{query.abnormalFlag}
+        </if>
+        <include refid="AdminStudentSortClause" />
+    </select>
+
+<!-- 辅导员本班学生列表导出查询(不分页)。含班级范围限定。 -->
+        <select id="selectCounselorStudentExportList" resultType="com.freshman.checkin.vo.AdminStudentListVO">
+        SELECT
+            s.id AS studentId,
+            s.admission_no AS admissionNo,
+            s.student_no AS studentNo,
+            s.name,
+            s.gender,
+            s.student_status AS studentStatus,
+            c.college_name AS collegeName,
+            m.major_name AS majorName,
+            ci.class_name AS className,
+            CONCAT_WS(' ', db.building_name, dr.room_no) AS dormInfo,
+            sd.phone,
+            sd.arrival_time AS arrivalTime,
+            s.status AS status,
+            COALESCE(cs.info_completed, 0) AS infoCompleted,
+            COALESCE(cs.material_completed, 0) AS materialCompleted,
+            COALESCE(cs.payment_submitted, 0) AS paymentSubmitted,
+            cs.payment_submitted_time AS paymentSubmittedTime,
+            cs.payment_proof_file_id AS paymentProofFileId,
+            COALESCE(cs.paid, 0) AS paid,
+            COALESCE(cs.registered, 0) AS registered,
+            COALESCE(cs.items_issued, 0) AS itemsIssued,
+            COALESCE(cs.final_checked, 0) AS finalChecked,
+            cs.current_step AS currentStep,
+            COALESCE(cs.abnormal_flag, 0) AS abnormalFlag,
+            cs.abnormal_reason AS abnormalReason
+        FROM student s
+        LEFT JOIN college c ON c.id = s.college_id AND c.deleted = 0
+        LEFT JOIN major m ON m.id = s.major_id AND m.deleted = 0
+        LEFT JOIN class_info ci ON ci.id = s.class_id AND ci.deleted = 0
+        LEFT JOIN dorm_room dr ON dr.id = s.dorm_room_id AND dr.deleted = 0
+        LEFT JOIN dorm_building db ON db.id = dr.building_id AND db.deleted = 0
+        LEFT JOIN student_detail sd ON sd.student_id = s.id
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+          AND s.class_id IN
+        <foreach collection="classIds" item="classId" open="(" separator="," close=")">
+            #{classId}
+        </foreach>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                s.name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.admission_no LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.classId != null">
+            AND s.class_id = #{query.classId}
+        </if>
+        <if test="query.studentStatus != null and query.studentStatus != ''">
+            AND s.student_status = #{query.studentStatus}
+        </if>
+        <if test="query.materialCompleted != null">
+            AND COALESCE(cs.material_completed, 0) = #{query.materialCompleted}
+        </if>
+        <if test="query.paid != null">
+            AND COALESCE(cs.paid, 0) = #{query.paid}
+        </if>
+        <if test="query.registered != null">
+            AND COALESCE(cs.registered, 0) = #{query.registered}
+        </if>
+        <if test="query.itemsIssued != null">
+            AND COALESCE(cs.items_issued, 0) = #{query.itemsIssued}
+        </if>
+        <if test="query.finalChecked != null">
+            AND COALESCE(cs.final_checked, 0) = #{query.finalChecked}
+        </if>
+        <if test="query.abnormalFlag != null">
+            AND COALESCE(cs.abnormal_flag, 0) = #{query.abnormalFlag}
+        </if>
+        <include refid="AdminStudentSortClause" />
+    </select>
+
+<!-- 管理员学生列表导出查询(不分页)。与 selectAdminStudentPage 查询逻辑相同但去掉分页限制。 -->
+        <select id="selectAdminStudentExportList" resultType="com.freshman.checkin.vo.AdminStudentListVO">
+        SELECT
+            s.id AS studentId,
+            s.admission_no AS admissionNo,
+            s.student_no AS studentNo,
+            s.name,
+            s.gender,
+            s.student_status AS studentStatus,
+            c.college_name AS collegeName,
+            m.major_name AS majorName,
+            ci.class_name AS className,
+            CONCAT_WS(' ', db.building_name, dr.room_no) AS dormInfo,
+            sd.phone,
+            sd.arrival_time AS arrivalTime,
+            s.status AS status,
+            COALESCE(cs.info_completed, 0) AS infoCompleted,
+            COALESCE(cs.material_completed, 0) AS materialCompleted,
+            COALESCE(cs.payment_submitted, 0) AS paymentSubmitted,
+            cs.payment_submitted_time AS paymentSubmittedTime,
+            cs.payment_proof_file_id AS paymentProofFileId,
+            COALESCE(cs.paid, 0) AS paid,
+            COALESCE(cs.registered, 0) AS registered,
+            COALESCE(cs.items_issued, 0) AS itemsIssued,
+            COALESCE(cs.final_checked, 0) AS finalChecked,
+            cs.current_step AS currentStep,
+            COALESCE(cs.abnormal_flag, 0) AS abnormalFlag,
+            cs.abnormal_reason AS abnormalReason
+        FROM student s
+        LEFT JOIN college c ON c.id = s.college_id AND c.deleted = 0
+        LEFT JOIN major m ON m.id = s.major_id AND m.deleted = 0
+        LEFT JOIN class_info ci ON ci.id = s.class_id AND ci.deleted = 0
+        LEFT JOIN dorm_room dr ON dr.id = s.dorm_room_id AND dr.deleted = 0
+        LEFT JOIN dorm_building db ON db.id = dr.building_id AND db.deleted = 0
+        LEFT JOIN student_detail sd ON sd.student_id = s.id
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                s.name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.admission_no LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.collegeId != null">
+            AND s.college_id = #{query.collegeId}
+        </if>
+        <if test="query.majorId != null">
+            AND s.major_id = #{query.majorId}
+        </if>
+        <if test="query.classId != null">
+            AND s.class_id = #{query.classId}
+        </if>
+        <if test="query.enrollmentYear != null">
+            AND s.enrollment_year = #{query.enrollmentYear}
+        </if>
+        <if test="query.studentStatus != null and query.studentStatus != ''">
+            AND s.student_status = #{query.studentStatus}
+        </if>
+        <if test="query.infoCompleted != null">
+            AND COALESCE(cs.info_completed, 0) = #{query.infoCompleted}
+        </if>
+        <if test="query.materialCompleted != null">
+            AND COALESCE(cs.material_completed, 0) = #{query.materialCompleted}
+        </if>
+        <if test="query.paid != null">
+            AND COALESCE(cs.paid, 0) = #{query.paid}
+        </if>
+        <if test="query.registered != null">
+            AND COALESCE(cs.registered, 0) = #{query.registered}
+        </if>
+        <if test="query.itemsIssued != null">
+            AND COALESCE(cs.items_issued, 0) = #{query.itemsIssued}
+        </if>
+        <if test="query.finalChecked != null">
+            AND COALESCE(cs.final_checked, 0) = #{query.finalChecked}
+        </if>
+        <if test="query.abnormalFlag != null">
+            AND COALESCE(cs.abnormal_flag, 0) = #{query.abnormalFlag}
+        </if>
+        <include refid="AdminStudentSortClause" />
+    </select>
+</mapper>

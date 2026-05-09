@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.freshman.checkin.mapper.StatisticsMapper">
+
+<!-- 管理员首页概览统计。统计学生总数和各报到步骤完成人数。 -->
+        <select id="selectAdminOverviewStatistics" resultType="com.freshman.checkin.vo.AdminOverviewStatisticsVO">
+        SELECT
+            COUNT(*) AS totalStudents,
+            COALESCE(SUM(cs.info_completed), 0) AS infoCompletedCount,
+            COALESCE(SUM(cs.material_completed), 0) AS materialCompletedCount,
+            COALESCE(SUM(cs.paid), 0) AS paidCount,
+            COALESCE(SUM(cs.registered), 0) AS registeredCount,
+            COALESCE(SUM(cs.items_issued), 0) AS itemsIssuedCount,
+            COALESCE(SUM(cs.final_checked), 0) AS finalCheckedCount,
+            COALESCE(SUM(cs.abnormal_flag), 0) AS abnormalCount,
+            ROUND(COALESCE(SUM(cs.final_checked), 0) * 100.0 / NULLIF(COUNT(*), 0), 2) AS finalRate
+        FROM student s
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+    </select>
+
+<!-- 各学院报到率统计。按学院分组统计学生数和最终报到人数。 -->
+        <select id="selectCollegeStatistics" resultType="com.freshman.checkin.vo.CollegeStatisticsVO">
+        SELECT
+            c.id AS collegeId,
+            c.college_name AS collegeName,
+            COUNT(s.id) AS totalStudents,
+            COALESCE(SUM(cs.final_checked), 0) AS finalCheckedCount,
+            ROUND(COALESCE(SUM(cs.final_checked), 0) * 100.0 / NULLIF(COUNT(s.id), 0), 2) AS finalRate
+        FROM college c
+        LEFT JOIN student s ON s.college_id = c.id AND s.deleted = 0
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE c.deleted = 0
+        GROUP BY c.id, c.college_name
+        ORDER BY c.id ASC
+    </select>
+
+<!-- 材料审核统计。按材料类型统计各状态(已通过/待审核/已驳回)的数量。 -->
+        <select id="selectMaterialStatistics" resultType="com.freshman.checkin.vo.MaterialStatisticsVO">
+        SELECT
+            mt.material_code AS materialCode,
+            mt.material_name AS materialName,
+            COALESCE(SUM(CASE WHEN sm.material_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
+            COALESCE(SUM(CASE WHEN sm.material_status IN ('PENDING', 'SUBMITTED') THEN 1 ELSE 0 END), 0) AS pendingCount,
+            COALESCE(SUM(CASE WHEN sm.material_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
+        FROM material_type mt
+        LEFT JOIN student_material sm ON sm.material_type_id = mt.id
+        WHERE mt.deleted = 0
+        GROUP BY mt.id, mt.material_code, mt.material_name, mt.sort_order
+        ORDER BY mt.sort_order ASC
+    </select>
+
+<!-- 发放事项统计。按事项类型统计已发放和待发放数量。 -->
+        <select id="selectIssuedItemStatistics" resultType="com.freshman.checkin.vo.IssuedItemStatisticsVO">
+        SELECT
+            it.item_code AS itemCode,
+            it.item_name AS itemName,
+            COALESCE(SUM(CASE WHEN ir.issue_status = 'ISSUED' THEN 1 ELSE 0 END), 0) AS issuedCount,
+            COALESCE(SUM(CASE WHEN ir.issue_status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pendingCount
+        FROM issued_item_type it
+        LEFT JOIN item_issue_record ir ON ir.item_type_id = it.id
+        WHERE it.deleted = 0
+        GROUP BY it.id, it.item_code, it.item_name, it.sort_order
+        ORDER BY it.sort_order ASC
+    </select>
+
+<!-- 异常学生列表。查询所有 abnormal_flag=1 的学生及其异常原因。 -->
+        <select id="selectAbnormalStudents" resultType="com.freshman.checkin.vo.AbnormalStudentVO">
+        SELECT
+            s.id AS studentId,
+            s.admission_no AS admissionNo,
+            s.student_no AS studentNo,
+            s.name,
+            ci.class_name AS className,
+            cs.current_step AS currentStep,
+            cs.abnormal_reason AS abnormalReason
+        FROM student s
+        INNER JOIN checkin_status cs ON cs.student_id = s.id
+        LEFT JOIN class_info ci ON ci.id = s.class_id AND ci.deleted = 0
+        WHERE s.deleted = 0
+          AND cs.abnormal_flag = 1
+        ORDER BY s.id ASC
+    </select>
+
+<!-- 辅导员本班统计。按辅导员所管理的班级ID范围统计。 -->
+        <select id="selectCounselorStatistics" resultType="com.freshman.checkin.vo.CounselorStatisticsVO">
+        SELECT
+            COUNT(DISTINCT s.class_id) AS classCount,
+            COUNT(s.id) AS totalStudents,
+            COALESCE(SUM(cs.info_completed), 0) AS infoCompletedCount,
+            COALESCE(SUM(cs.material_completed), 0) AS materialCompletedCount,
+            COALESCE(SUM(cs.paid), 0) AS paidCount,
+            COALESCE(SUM(cs.registered), 0) AS registeredCount,
+            COALESCE(SUM(cs.items_issued), 0) AS itemsIssuedCount,
+            COALESCE(SUM(cs.final_checked), 0) AS finalCheckedCount,
+            COALESCE(SUM(cs.abnormal_flag), 0) AS abnormalCount,
+            ROUND(COALESCE(SUM(cs.final_checked), 0) * 100.0 / NULLIF(COUNT(s.id), 0), 2) AS finalRate
+        FROM student s
+        LEFT JOIN checkin_status cs ON cs.student_id = s.id
+        WHERE s.deleted = 0
+          AND s.class_id IN
+        <foreach collection="classIds" item="classId" open="(" separator="," close=")">
+            #{classId}
+        </foreach>
+    </select>
+</mapper>

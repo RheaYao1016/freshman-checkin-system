@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.freshman.checkin.mapper.ItemIssueRecordMapper">
+
+<!-- 学生发放事项联查。关联 item_issue_record + issued_item_type 获取发放事项类型和状态。 -->
+        <select id="selectStudentIssuedItemsByStudentId" resultType="com.freshman.checkin.vo.StudentIssuedItemVO">
+        SELECT
+            ir.id AS issueRecordId,
+            ir.item_type_id AS itemTypeId,
+            it.item_code AS itemCode,
+            it.item_name AS itemName,
+            it.default_required AS defaultRequired,
+            it.need_identifier AS needIdentifier,
+            ir.item_identifier AS itemIdentifier,
+            ir.issue_status AS issueStatus,
+            ir.issue_time AS issueTime,
+            ir.issuer_id AS issuerId,
+            ir.receive_confirm_time AS receiveConfirmTime,
+            ir.remark,
+            ir.version
+        FROM item_issue_record ir
+        INNER JOIN issued_item_type it ON it.id = ir.item_type_id AND it.deleted = 0
+        WHERE ir.student_id = #{studentId}
+        ORDER BY it.sort_order ASC, ir.id ASC
+    </select>
+
+<!-- 条件发放更新。乐观锁实现：仅当 issue_status='PENDING' 且 version 匹配时才更新，防止重复发放。 -->
+        <update id="conditionalIssue">
+        UPDATE item_issue_record
+        SET issue_status = 'ISSUED',
+            item_identifier = #{itemIdentifier},
+            issue_time = NOW(),
+            issuer_id = #{issuerId},
+            receive_confirm_time = NOW(),
+            remark = #{remark},
+            version = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND issue_status = 'PENDING'
+          AND version = #{version}
+    </update>
+</mapper>
